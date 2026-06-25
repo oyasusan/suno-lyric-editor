@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0d0d1a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Suno Lyric Editor</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d1a;
+      --surface: #161628;
+      --surface2: #1f1f38;
+      --surface3: #272745;
+      --accent: #7c6fff;
+      --accent2: #ff6b9d;
+      --ok: #4cff91;
+      --warn: #ffaa44;
+      --danger: #ff5555;
+      --text: #e8e8f8;
+      --text-dim: #9090b8;
+      --text-muted: #606080;
+      --tag-color: #ff8fd8;
+      --tag-bg: rgba(255,107,157,0.12);
+      --header-h: 54px;
+      --toolbar-h: 52px;
+      --stats-h: 42px;
+      --radius: 12px;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'Hiragino Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* ── Header ── */
+    header {
+      height: var(--header-h);
+      background: var(--surface);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      gap: 8px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+    }
+
+    .logo {
+      flex: 1;
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      white-space: nowrap;
+    }
+
+    #titleDisplay {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 12px;
+      color: var(--text-muted);
+      max-width: 140px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .hbtn {
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: none;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--surface2);
+      color: var(--text);
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .hbtn:active { opacity: 0.7; }
+
+    /* ── Toolbar ── */
+    #toolbar {
+      height: var(--toolbar-h);
+      background: var(--surface);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 7px;
+      overflow-x: auto;
+      flex-shrink: 0;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    #toolbar::-webkit-scrollbar { display: none; }
+
+    .tag-btn {
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 14px;
+      border: 1.5px solid rgba(124,111,255,0.35);
+      background: rgba(124,111,255,0.07);
+      color: var(--accent);
+      border-radius: 17px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tag-btn:active { background: rgba(124,111,255,0.22); }
+
+    .tb-divider {
+      flex-shrink: 0;
+      width: 1px;
+      height: 20px;
+      background: rgba(255,255,255,0.1);
+    }
+
+    #templateBtn {
+      flex-shrink: 0;
+      height: 34px;
+      padding: 0 16px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      border-radius: 17px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    #templateBtn:active { opacity: 0.8; }
+
+    /* ── Editor ── */
+    #editor-wrap {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: var(--bg);
+    }
+
+    .editor-font {
+      font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+      font-size: 15px;
+      line-height: 1.75;
+    }
+
+    #highlight-div {
+      position: absolute;
+      inset: 0;
+      padding: 14px 16px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-y: auto;
+      pointer-events: none;
+      color: var(--text);
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    #editor-placeholder {
+      position: absolute;
+      inset: 0;
+      padding: 14px 16px;
+      pointer-events: none;
+      color: var(--text-muted);
+      white-space: pre;
+      -webkit-user-select: none;
+    }
+
+    #editor {
+      position: absolute;
+      inset: 0;
+      padding: 14px 16px;
+      background: transparent;
+      color: transparent;
+      caret-color: var(--accent2);
+      border: none;
+      outline: none;
+      resize: none;
+      -webkit-user-select: text;
+      user-select: text;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .tag-hl {
+      color: var(--tag-color);
+      background: var(--tag-bg);
+      border-radius: 4px;
+      padding: 0 2px;
+      font-weight: 700;
+    }
+
+    /* ── Stats bar ── */
+    #stats-bar {
+      height: var(--stats-h);
+      background: var(--surface);
+      border-top: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 14px;
+      flex-shrink: 0;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .stat { display: flex; align-items: center; gap: 4px; }
+    .stat-val { font-weight: 700; color: var(--text); }
+    .stat-warn { color: var(--warn) !important; }
+    .stat-danger { color: var(--danger) !important; }
+
+    #scoreBtn {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--surface2);
+      border: none;
+      color: var(--text-dim);
+      font-size: 12px;
+    }
+    #scoreBtn:active { opacity: 0.7; }
+
+    #scorePill {
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    /* ── Slash popup ── */
+    #slash-popup {
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: calc(var(--stats-h) + 8px);
+      background: var(--surface2);
+      border: 1px solid rgba(124,111,255,0.5);
+      border-radius: var(--radius);
+      box-shadow: 0 -6px 32px rgba(0,0,0,0.5);
+      z-index: 200;
+      overflow: hidden;
+      display: none;
+      max-height: 230px;
+      overflow-y: auto;
+    }
+
+    .slash-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 16px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+    }
+    .slash-item:last-child { border-bottom: none; }
+    .slash-item.sel { background: rgba(124,111,255,0.2); }
+
+    .slash-tag {
+      color: var(--tag-color);
+      font-weight: 700;
+      font-family: monospace;
+      font-size: 13px;
+      min-width: 120px;
+      flex-shrink: 0;
+    }
+
+    .slash-desc {
+      color: var(--text-muted);
+      font-size: 12px;
+      flex: 1;
+    }
+
+    .slash-cat {
+      flex-shrink: 0;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 10px;
+      background: rgba(124,111,255,0.12);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* ── Backdrop ── */
+    #backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.5);
+      z-index: 149;
+      display: none;
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+    }
+    #backdrop.on { display: block; }
+
+    /* ── Score panel ── */
+    #score-panel {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: var(--surface);
+      border-top: 2px solid rgba(124,111,255,0.4);
+      border-radius: 18px 18px 0 0;
+      z-index: 150;
+      transform: translateY(100%);
+      transition: transform 0.3s cubic-bezier(.4,0,.2,1);
+      max-height: 72vh;
+      overflow-y: auto;
+      padding: 6px 16px 28px;
+    }
+    #score-panel.open { transform: translateY(0); }
+
+    .panel-handle {
+      width: 36px;
+      height: 4px;
+      background: rgba(255,255,255,0.18);
+      border-radius: 2px;
+      margin: 10px auto 16px;
+    }
+
+    .score-overview {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .score-big-num {
+      font-size: 56px;
+      font-weight: 800;
+      line-height: 1;
+      min-width: 76px;
+    }
+
+    .score-right { flex: 1; }
+
+    .score-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      height: 8px;
+      background: var(--surface3);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.4s ease, background 0.4s ease;
+    }
+
+    .score-tagline {
+      font-size: 13px;
+      color: var(--text-dim);
+    }
+
+    .section-hd {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin: 18px 0 8px;
+    }
+
+    .advice-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      background: var(--surface2);
+      border-radius: 8px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .a-icon { flex-shrink: 0; }
+    .a-text { color: var(--text-dim); }
+
+    .balance-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .bl-name {
+      width: 86px;
+      font-size: 12px;
+      color: var(--text-dim);
+      flex-shrink: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bl-track {
+      flex: 1;
+      height: 7px;
+      background: var(--surface3);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .bl-fill {
+      height: 100%;
+      border-radius: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.4s ease;
+    }
+
+    .bl-lines {
+      width: 30px;
+      text-align: right;
+      font-size: 11px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    /* ── List panel ── */
+    #list-panel {
+      position: fixed;
+      inset: 0;
+      background: var(--bg);
+      z-index: 300;
+      transform: translateX(100%);
+      transition: transform 0.3s cubic-bezier(.4,0,.2,1);
+      display: flex;
+      flex-direction: column;
+    }
+    #list-panel.open { transform: translateX(0); }
+
+    .list-hd {
+      height: var(--header-h);
+      background: var(--surface);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .list-hd-title {
+      flex: 1;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    #lyricsList {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .lyric-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 13px 12px;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      border: 1.5px solid transparent;
+    }
+    .lyric-card:active { opacity: 0.75; }
+    .lyric-card.cur { border-color: var(--accent); }
+
+    .lc-body { flex: 1; min-width: 0; }
+
+    .lc-title {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+
+    .lc-meta { font-size: 12px; color: var(--text-muted); }
+
+    .lc-del {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: rgba(255,85,85,0.12);
+      color: var(--danger);
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lc-del:active { background: rgba(255,85,85,0.28); }
+
+    .empty-hint {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 14px;
+      padding: 60px 20px;
+      line-height: 2.2;
+    }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed;
+      bottom: calc(var(--stats-h) + 14px);
+      left: 50%;
+      transform: translateX(-50%) translateY(70px);
+      background: var(--surface3);
+      color: var(--text);
+      font-size: 13px;
+      padding: 10px 20px;
+      border-radius: 20px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.45);
+      z-index: 500;
+      transition: transform 0.25s ease;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="logo">♪ Suno Lyric</div>
+    <div id="titleDisplay"></div>
+    <button class="hbtn" id="copyBtn">コピー</button>
+    <button class="hbtn" id="newBtn">＋ 新規</button>
+    <button class="hbtn" id="listBtn">一覧</button>
+  </header>
+
+  <div id="toolbar">
+    <button class="tag-btn" data-tag="[Verse]">Verse</button>
+    <button class="tag-btn" data-tag="[Chorus]">Chorus</button>
+    <button class="tag-btn" data-tag="[Intro]">Intro</button>
+    <button class="tag-btn" data-tag="[Outro]">Outro</button>
+    <button class="tag-btn" data-tag="[Bridge]">Bridge</button>
+    <button class="tag-btn" data-tag="[Hook]">Hook</button>
+    <button class="tag-btn" data-tag="[Pre-Chorus]">Pre-Chorus</button>
+    <div class="tb-divider"></div>
+    <button id="templateBtn">テンプレ挿入</button>
+  </div>
+
+  <div id="editor-wrap">
+    <div id="highlight-div" class="editor-font"></div>
+    <div id="editor-placeholder" class="editor-font">歌詞を入力してください...
+
+ヒント: [ / ] を入力するとタグ候補が表示されます</div>
+    <textarea id="editor" class="editor-font"
+      autocomplete="off" autocorrect="off"
+      autocapitalize="off" spellcheck="false"></textarea>
+  </div>
+
+  <div id="stats-bar">
+    <div class="stat">
+      <span>文字数</span>
+      <span class="stat-val" id="charVal">0</span>
+      <span id="charSuffix">/ 3000</span>
+    </div>
+    <div class="stat">
+      <span>行</span>
+      <span class="stat-val" id="lineVal">0</span>
+    </div>
+    <button id="scoreBtn">
+      <span>スコア</span>
+      <span id="scorePill">—</span>
+    </button>
+  </div>
+</div>
+
+<div id="slash-popup"></div>
+<div id="backdrop"></div>
+
+<div id="score-panel">
+  <div class="panel-handle"></div>
+  <div class="score-overview">
+    <div class="score-big-num" id="scoreNumBig">—</div>
+    <div class="score-right">
+      <div class="score-label">Suno 最適化スコア</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="scoreFill" style="width:0%"></div>
+      </div>
+      <div class="score-tagline" id="scoreTagline">歌詞を入力してください</div>
+    </div>
+  </div>
+  <div class="section-hd">チェックリスト</div>
+  <div id="adviceCont"></div>
+  <div class="section-hd">パート別バランス（平均行数）</div>
+  <div id="balanceCont"><div style="color:var(--text-muted);font-size:13px">タグがありません</div></div>
+</div>
+
+<div id="list-panel">
+  <div class="list-hd">
+    <div class="list-hd-title">保存済みの歌詞</div>
+    <button class="hbtn" id="listAddBtn">＋ 新規</button>
+    <button class="hbtn" id="listCloseBtn">閉じる</button>
+  </div>
+  <div id="lyricsList"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'suno-lyrics-v1';
+
+// cat: 構成 / インスト / ボーカル / ダイナミクス
+const TAG_LIST = [
+  // ── 基本構成 ──
+  { tag: '[Intro]',               desc: 'イントロ',                        cat: '構成' },
+  { tag: '[Verse]',               desc: 'ヴァース (Aメロ)',                 cat: '構成' },
+  { tag: '[Pre-Chorus]',          desc: 'プレコーラス (Bメロ)',              cat: '構成' },
+  { tag: '[Chorus]',              desc: 'コーラス (サビ)',                   cat: '構成' },
+  { tag: '[Post-Chorus]',         desc: 'ポストコーラス',                    cat: '構成' },
+  { tag: '[Bridge]',              desc: 'ブリッジ',                         cat: '構成' },
+  { tag: '[Outro]',               desc: 'アウトロ',                         cat: '構成' },
+  { tag: '[End]',                 desc: '完全終了シグナル',                   cat: '構成' },
+  // ── 発展構成 ──
+  { tag: '[Hook]',                desc: 'フック (短いキャッチーなフレーズ)',   cat: '構成' },
+  { tag: '[Refrain]',             desc: 'リフレイン (繰り返しフレーズ)',       cat: '構成' },
+  { tag: '[Final Chorus]',        desc: 'ファイナルコーラス',                 cat: '構成' },
+  { tag: '[Interlude]',           desc: 'インタールード (つなぎパート)',        cat: '構成' },
+  { tag: '[Break]',               desc: 'ブレイク (スリムな瞬間)',             cat: '構成' },
+  { tag: '[Breakdown]',           desc: 'ブレイクダウン (分解パート)',          cat: '構成' },
+  { tag: '[Build]',               desc: 'ビルド (盛り上がり前の緊張感)',        cat: '構成' },
+  { tag: '[Build-Up]',            desc: 'ビルドアップ',                       cat: '構成' },
+  { tag: '[Drop]',                desc: 'ドロップ (EDMクライマックス)',         cat: '構成' },
+  // ── インストゥルメンタル ──
+  { tag: '[Instrumental]',        desc: 'ノーボーカルセクション',              cat: 'インスト' },
+  { tag: '[Instrumental Intro]',  desc: 'インストゥルメンタルイントロ',         cat: 'インスト' },
+  { tag: '[Instrumental Break]',  desc: 'インスト間奏',                       cat: 'インスト' },
+  { tag: '[Guitar Solo]',         desc: 'ギターソロ',                         cat: 'インスト' },
+  { tag: '[Piano Solo]',          desc: 'ピアノソロ',                         cat: 'インスト' },
+  { tag: '[Drum Solo]',           desc: 'ドラムソロ',                         cat: 'インスト' },
+  { tag: '[Bass Solo]',           desc: 'ベースソロ',                         cat: 'インスト' },
+  { tag: '[Saxophone Solo]',      desc: 'サックスソロ',                       cat: 'インスト' },
+  { tag: '[Synth Solo]',          desc: 'シンセソロ',                         cat: 'インスト' },
+  { tag: '[Strings Rise]',        desc: 'ストリングスのスウェル',               cat: 'インスト' },
+  { tag: '[Percussion Break]',    desc: 'パーカッションブレイク',               cat: 'インスト' },
+  // ── ボーカルスタイル ──
+  { tag: '[Rap]',                 desc: 'ラップ',                             cat: 'ボーカル' },
+  { tag: '[Fast Rap]',            desc: 'ファストラップ',                      cat: 'ボーカル' },
+  { tag: '[Melodic Rap]',         desc: 'メロディックラップ',                   cat: 'ボーカル' },
+  { tag: '[Double Time]',         desc: 'ダブルタイム (倍速ラップ)',            cat: 'ボーカル' },
+  { tag: '[Spoken]',              desc: 'セリフ / 語り',                       cat: 'ボーカル' },
+  { tag: '[Spoken Word]',         desc: 'スポークンワード (詩の朗読風)',         cat: 'ボーカル' },
+  { tag: '[Whispered]',           desc: 'ウィスパー (囁き)',                   cat: 'ボーカル' },
+  { tag: '[Humming]',             desc: 'ハミング',                            cat: 'ボーカル' },
+  { tag: '[Chant]',               desc: 'チャント (唱和)',                     cat: 'ボーカル' },
+  { tag: '[Ad-lib]',              desc: 'アドリブ (即興フレーズ)',              cat: 'ボーカル' },
+  { tag: '[Harmonies]',           desc: 'ハーモニー',                          cat: 'ボーカル' },
+  { tag: '[Choir]',               desc: 'コーラス隊',                          cat: 'ボーカル' },
+  { tag: '[Duet]',                desc: 'デュエット',                          cat: 'ボーカル' },
+  { tag: '[Male Vocal]',          desc: '男性ボーカル',                        cat: 'ボーカル' },
+  { tag: '[Female Vocal]',        desc: '女性ボーカル',                        cat: 'ボーカル' },
+  { tag: '[Backing Vocals]',      desc: 'バッキングボーカル',                   cat: 'ボーカル' },
+  { tag: '[Call and Response]',   desc: 'コール＆レスポンス',                   cat: 'ボーカル' },
+  // ── ボーカルテクニック ──
+  { tag: '[Falsetto]',            desc: 'ファルセット',                        cat: 'テクニック' },
+  { tag: '[Breathy]',             desc: 'ブレッシーボイス (息漏れ)',             cat: 'テクニック' },
+  { tag: '[Raspy]',               desc: 'ハスキーボイス',                      cat: 'テクニック' },
+  { tag: '[Soulful]',             desc: 'ソウルフルな歌い方',                   cat: 'テクニック' },
+  { tag: '[Operatic]',            desc: 'オペラ的歌唱',                        cat: 'テクニック' },
+  { tag: '[Scream]',              desc: 'スクリーム (メタル系)',                cat: 'テクニック' },
+  { tag: '[Growled]',             desc: 'グロウル (低音うなり)',                cat: 'テクニック' },
+  { tag: '[Vibrato]',             desc: 'ビブラート',                          cat: 'テクニック' },
+  { tag: '[Melisma]',             desc: 'メリスマ (1音節を複数音で装飾)',        cat: 'テクニック' },
+  // ── ダイナミクス / 演出 ──
+  { tag: '[Fade In]',             desc: 'フェードイン',                        cat: 'ダイナミクス' },
+  { tag: '[Fade Out]',            desc: 'フェードアウト',                       cat: 'ダイナミクス' },
+  { tag: '[Silence]',             desc: '無音 / 一時停止',                     cat: 'ダイナミクス' },
+  { tag: '[Crescendo]',           desc: 'クレッシェンド (だんだん強く)',          cat: 'ダイナミクス' },
+  { tag: '[Decrescendo]',         desc: 'デクレッシェンド (だんだん弱く)',        cat: 'ダイナミクス' },
+  { tag: '[Key Change]',          desc: 'キーチェンジ (転調)',                   cat: 'ダイナミクス' },
+];
+
+const TEMPLATE = `[Intro]
+
+[Verse 1]
+
+[Chorus]
+
+[Verse 2]
+
+[Chorus]
+
+[Bridge]
+
+[Chorus]
+
+[Outro]
+`;
+
+// ── State ──
+let lyrics = [];
+let currentId = null;
+let slashActive = false;
+let slashStart = -1;
+let slashSugs = [];
+let slashSel = 0;
+let saveTimer = null;
+
+// ── DOM refs ──
+const editor      = document.getElementById('editor');
+const hlDiv       = document.getElementById('highlight-div');
+const phDiv       = document.getElementById('editor-placeholder');
+const charVal     = document.getElementById('charVal');
+const lineVal     = document.getElementById('lineVal');
+const scorePill   = document.getElementById('scorePill');
+const scoreNumBig = document.getElementById('scoreNumBig');
+const scoreFill   = document.getElementById('scoreFill');
+const scoreTagline= document.getElementById('scoreTagline');
+const adviceCont  = document.getElementById('adviceCont');
+const balanceCont = document.getElementById('balanceCont');
+const slashPopup  = document.getElementById('slash-popup');
+const scorePanel  = document.getElementById('score-panel');
+const backdrop    = document.getElementById('backdrop');
+const listPanel   = document.getElementById('list-panel');
+const lyricsList  = document.getElementById('lyricsList');
+const titleDisplay= document.getElementById('titleDisplay');
+const toast       = document.getElementById('toast');
+
+// ── Storage helpers ──
+function persist() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(lyrics)); } catch(e) {}
+}
+
+function loadStorage() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); } catch(e) { return []; }
+}
+
+function getCurrentLyric() {
+  return lyrics.find(l => l.id === currentId) || null;
+}
+
+function makeLyric(content) {
+  return {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title: '（無題）',
+    content: content || '',
+    updatedAt: Date.now()
+  };
+}
+
+function derivedTitle(content) {
+  const line = content.split('\n').find(l => l.trim() && !/^\[/.test(l.trim()));
+  return line ? line.trim().slice(0, 30) : '（無題）';
+}
+
+// ── Init ──
+function init() {
+  lyrics = loadStorage();
+  if (!lyrics.length) {
+    const b = makeLyric('');
+    lyrics.push(b);
+    currentId = b.id;
+    persist();
+  } else {
+    currentId = lyrics[0].id;
+  }
+  loadCurrent();
+}
+
+function loadCurrent() {
+  const l = getCurrentLyric();
+  if (!l) return;
+  editor.value = l.content;
+  refresh(l.content);
+  titleDisplay.textContent = l.title;
+}
+
+// ── Auto-save (debounced) ──
+function scheduleSave(content) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const l = getCurrentLyric();
+    if (!l) return;
+    l.content = content;
+    l.updatedAt = Date.now();
+    l.title = derivedTitle(content);
+    titleDisplay.textContent = l.title;
+    const idx = lyrics.indexOf(l);
+    if (idx > 0) { lyrics.splice(idx, 1); lyrics.unshift(l); }
+    persist();
+  }, 600);
+}
+
+function flushSave() {
+  clearTimeout(saveTimer);
+  const l = getCurrentLyric();
+  if (!l) return;
+  l.content = editor.value;
+  l.updatedAt = Date.now();
+  l.title = derivedTitle(editor.value);
+  persist();
+}
+
+// ── Highlight ──
+function buildHighlight(content) {
+  const esc = content
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return esc.replace(/\[([^\]]*)\]/g, '<span class="tag-hl">[$1]</span>');
+}
+
+// ── Stats ──
+function updateStats(content) {
+  const len = content.length;
+  charVal.textContent = len;
+  charVal.className = len > 3000 ? 'stat-val stat-danger'
+                    : len > 2500 ? 'stat-val stat-warn'
+                    : 'stat-val';
+  lineVal.textContent = content ? content.split('\n').length : 0;
+  phDiv.style.display = content ? 'none' : '';
+}
+
+// ── Score ──
+function getPartStats(content) {
+  const stats = {};
+  let curTag = null, curLines = 0;
+
+  function flush() {
+    if (!curTag) return;
+    const base = curTag.replace(/\s*\d+\s*$/, '').trim();
+    if (!stats[base]) stats[base] = { count: 0, totalLines: 0, avgLines: 0 };
+    stats[base].count++;
+    stats[base].totalLines += curLines;
+    stats[base].avgLines = stats[base].totalLines / stats[base].count;
+  }
+
+  for (const line of content.split('\n')) {
+    const m = line.match(/^\[([^\]]+)\]/);
+    if (m) { flush(); curTag = m[1]; curLines = 0; }
+    else if (curTag && line.trim()) curLines++;
+  }
+  flush();
+  return stats;
+}
+
+function calcScore(content) {
+  if (!content.trim()) {
+    return { score: 0, color: 'var(--text-muted)', tagline: '歌詞を入力してください', advice: [], parts: {} };
+  }
+
+  let score = 100;
+  const advice = [];
+  const len = content.length;
+
+  // 1. Character count
+  if (len > 3000) {
+    score -= 30;
+    advice.push({ ok: false, text: `文字数超過: ${len} / 3000文字` });
+  } else if (len > 2500) {
+    score -= 10;
+    advice.push({ ok: null, text: `文字数が上限に近づいています: ${len} / 3000文字` });
+  } else if (len < 50) {
+    score -= 20;
+    advice.push({ ok: false, text: '歌詞が短すぎます（50文字以上を推奨）' });
+  } else {
+    advice.push({ ok: true, text: `文字数OK: ${len} / 3000文字` });
+  }
+
+  // 2. Tag presence
+  const allTags = content.match(/\[[^\]]+\]/g) || [];
+  if (!allTags.length) {
+    score -= 30;
+    advice.push({ ok: false, text: 'タグが未使用です。[Verse]などを追加しましょう' });
+  } else {
+    advice.push({ ok: true, text: `タグ使用数: ${allTags.length}個` });
+  }
+
+  // 3. Verse / Chorus balance
+  const vCount = (content.match(/\[Verse[^\]]*\]/gi) || []).length;
+  const cCount = (content.match(/\[Chorus[^\]]*\]/gi) || []).length;
+
+  if (allTags.length > 0) {
+    if (vCount > 0 && cCount > 0) {
+      advice.push({ ok: true, text: `Verse ${vCount}個 + Chorus ${cCount}個: 理想的な構成です` });
+    } else if (vCount > 0 && !cCount) {
+      score -= 10;
+      advice.push({ ok: null, text: '[Chorus]を追加するとより効果的です' });
+    } else if (!vCount && cCount > 0) {
+      score -= 5;
+      advice.push({ ok: null, text: '[Verse]も追加してみましょう' });
+    }
+  }
+
+  // 4. Part line balance
+  const parts = getPartStats(content);
+  const avgs = Object.values(parts).map(p => p.avgLines);
+  if (avgs.length >= 2) {
+    const mx = Math.max(...avgs), mn = Math.min(...avgs);
+    if (mx > 0 && mx / (mn || 1) > 4) {
+      score -= 5;
+      advice.push({ ok: null, text: 'パートの長さに偏りがあります。バランスを整えましょう' });
+    } else {
+      advice.push({ ok: true, text: 'パートのバランスは良好です' });
+    }
+  }
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
+
+  let color, tagline;
+  if (score >= 80)      { color = 'var(--ok)';     tagline = '素晴らしい構成です！'; }
+  else if (score >= 60) { color = 'var(--accent)';  tagline = 'もう少し改善できます'; }
+  else if (score >= 40) { color = 'var(--warn)';    tagline = '改善の余地があります'; }
+  else                  { color = 'var(--danger)';  tagline = '大幅な改善が必要です'; }
+
+  return { score, color, tagline, advice, parts };
+}
+
+function updateScore(content) {
+  const { score, color, tagline, advice, parts } = calcScore(content);
+
+  scorePill.textContent = score;
+  scorePill.style.color = color;
+
+  scoreNumBig.textContent = score;
+  scoreNumBig.style.color = color;
+  scoreFill.style.width = `${score}%`;
+  scoreFill.style.background = score === 0
+    ? 'var(--surface3)'
+    : `linear-gradient(90deg, ${color}, var(--accent))`;
+  scoreTagline.textContent = tagline;
+
+  adviceCont.innerHTML = advice.length
+    ? advice.map(a => {
+        const icon = a.ok === true ? '✅' : a.ok === false ? '❌' : '⚠️';
+        return `<div class="advice-item"><span class="a-icon">${icon}</span><span class="a-text">${esc(a.text)}</span></div>`;
+      }).join('')
+    : '<div style="color:var(--text-muted);font-size:13px;padding:4px 0">歌詞を入力するとチェックが表示されます</div>';
+
+  const partEntries = Object.entries(parts);
+  if (!partEntries.length) {
+    balanceCont.innerHTML = '<div style="color:var(--text-muted);font-size:13px">タグがありません</div>';
+  } else {
+    const maxAvg = Math.max(...partEntries.map(([,v]) => v.avgLines), 1);
+    balanceCont.innerHTML = partEntries.map(([name, p]) => `
+      <div class="balance-row">
+        <div class="bl-name">${esc(name)}</div>
+        <div class="bl-track"><div class="bl-fill" style="width:${(p.avgLines/maxAvg*100).toFixed(1)}%"></div></div>
+        <div class="bl-lines">${p.avgLines.toFixed(1)}行</div>
+      </div>
+    `).join('');
+  }
+}
+
+function refresh(content) {
+  hlDiv.innerHTML = buildHighlight(content) + '​';
+  updateStats(content);
+  updateScore(content);
+}
+
+// ── Scroll sync ──
+editor.addEventListener('scroll', () => {
+  hlDiv.scrollTop  = editor.scrollTop;
+  hlDiv.scrollLeft = editor.scrollLeft;
+});
+
+// ── Input ──
+editor.addEventListener('input', () => {
+  const content = editor.value;
+  refresh(content);
+  scheduleSave(content);
+  handleSlash();
+});
+
+// ── Slash command ──
+function handleSlash() {
+  const pos = editor.selectionStart;
+  const text = editor.value;
+  const lineStart = text.lastIndexOf('\n', pos - 1) + 1;
+  const lineText  = text.slice(lineStart, pos);
+  const si = lineText.lastIndexOf('/');
+
+  if (si === -1) { closeSlash(); return; }
+
+  const query = lineText.slice(si + 1);
+  if (/[\s\n]/.test(query)) { closeSlash(); return; }
+
+  slashStart = lineStart + si;
+  const q = query.toLowerCase();
+  slashSugs = TAG_LIST.filter(t =>
+    t.tag.toLowerCase().includes(q) ||
+    t.desc.includes(q) ||
+    t.cat.includes(q)
+  );
+
+  if (!slashSugs.length) { closeSlash(); return; }
+
+  slashSel = 0;
+  renderSlash();
+  slashActive = true;
+  slashPopup.style.display = 'block';
+}
+
+function renderSlash() {
+  slashPopup.innerHTML = slashSugs.slice(0, 12).map((item, i) => `
+    <div class="slash-item${i === slashSel ? ' sel' : ''}" data-i="${i}">
+      <span class="slash-tag">${esc(item.tag)}</span>
+      <span class="slash-desc">${item.desc}</span>
+      <span class="slash-cat">${item.cat}</span>
+    </div>
+  `).join('');
+
+  slashPopup.querySelectorAll('.slash-item').forEach(el => {
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      pickSlash(+el.dataset.i);
+    });
+  });
+
+  // スクロールして選択中アイテムを表示
+  const selEl = slashPopup.querySelector('.slash-item.sel');
+  if (selEl) selEl.scrollIntoView({ block: 'nearest' });
+}
+
+function pickSlash(i) {
+  const tag = slashSugs[i]?.tag;
+  if (!tag) return;
+  const pos = editor.selectionStart;
+  const text = editor.value;
+  const newText = text.slice(0, slashStart) + tag + '\n' + text.slice(pos);
+  editor.value = newText;
+  const newPos = slashStart + tag.length + 1;
+  editor.setSelectionRange(newPos, newPos);
+  refresh(editor.value);
+  scheduleSave(editor.value);
+  closeSlash();
+  editor.focus();
+}
+
+function closeSlash() {
+  slashActive = false;
+  slashPopup.style.display = 'none';
+}
+
+editor.addEventListener('keydown', e => {
+  if (!slashActive) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    slashSel = (slashSel + 1) % slashSugs.length;
+    renderSlash();
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    slashSel = (slashSel - 1 + slashSugs.length) % slashSugs.length;
+    renderSlash();
+  } else if (e.key === 'Enter' || e.key === 'Tab') {
+    e.preventDefault();
+    pickSlash(slashSel);
+  } else if (e.key === 'Escape') {
+    closeSlash();
+  }
+});
+
+// ── Toolbar tag buttons ──
+document.querySelectorAll('.tag-btn').forEach(btn => {
+  btn.addEventListener('click', () => insertTag(btn.dataset.tag));
+});
+
+function insertTag(tag) {
+  const start = editor.selectionStart;
+  const end   = editor.selectionEnd;
+  const text  = editor.value;
+  const pre   = (start > 0 && text[start - 1] !== '\n') ? '\n' : '';
+  const ins   = pre + tag + '\n';
+  editor.value = text.slice(0, start) + ins + text.slice(end);
+  const newPos = start + ins.length;
+  editor.setSelectionRange(newPos, newPos);
+  refresh(editor.value);
+  scheduleSave(editor.value);
+  editor.focus();
+}
+
+document.getElementById('templateBtn').addEventListener('click', () => {
+  if (editor.value.trim() &&
+      !confirm('現在の内容をテンプレートに置き換えますか？\n（既存の内容は保存されています）')) return;
+  editor.value = TEMPLATE;
+  refresh(TEMPLATE);
+  scheduleSave(TEMPLATE);
+  editor.focus();
+});
+
+// ── Score panel toggle ──
+document.getElementById('scoreBtn').addEventListener('click', () => {
+  const open = scorePanel.classList.toggle('open');
+  backdrop.classList.toggle('on', open);
+});
+
+backdrop.addEventListener('click', () => {
+  scorePanel.classList.remove('open');
+  backdrop.classList.remove('on');
+});
+
+// ── New lyric ──
+document.getElementById('newBtn').addEventListener('click', () => {
+  flushSave();
+  const l = makeLyric('');
+  lyrics.unshift(l);
+  currentId = l.id;
+  persist();
+  editor.value = '';
+  refresh('');
+  titleDisplay.textContent = l.title;
+  editor.focus();
+});
+
+// ── Copy to clipboard ──
+document.getElementById('copyBtn').addEventListener('click', () => {
+  const text = editor.value;
+  if (!text.trim()) { showToast('歌詞が空です'); return; }
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(text)
+      .then(() => showToast('クリップボードにコピーしました ✓'))
+      .catch(() => fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+});
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  Object.assign(ta.style, { position:'fixed', opacity:'0', top:'0', left:'0' });
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try { document.execCommand('copy'); showToast('コピーしました ✓'); }
+  catch(e) { showToast('コピーに失敗しました'); }
+  ta.remove();
+}
+
+// ── List panel ──
+document.getElementById('listBtn').addEventListener('click', () => {
+  renderList();
+  listPanel.classList.add('open');
+});
+
+document.getElementById('listCloseBtn').addEventListener('click', () => {
+  listPanel.classList.remove('open');
+});
+
+document.getElementById('listAddBtn').addEventListener('click', () => {
+  listPanel.classList.remove('open');
+  document.getElementById('newBtn').click();
+});
+
+function renderList() {
+  if (!lyrics.length) {
+    lyricsList.innerHTML = '<div class="empty-hint">保存された歌詞はありません<br>「＋ 新規」で作成できます</div>';
+    return;
+  }
+  lyricsList.innerHTML = lyrics.map(l => `
+    <div class="lyric-card${l.id === currentId ? ' cur' : ''}" data-id="${l.id}">
+      <div class="lc-body">
+        <div class="lc-title">${esc(l.title)}</div>
+        <div class="lc-meta">${fmtDate(l.updatedAt)} · ${l.content.length}文字</div>
+      </div>
+      <button class="lc-del" data-id="${l.id}" aria-label="削除">×</button>
+    </div>
+  `).join('');
+
+  lyricsList.querySelectorAll('.lyric-card').forEach(el => {
+    el.addEventListener('click', e => {
+      if (e.target.closest('.lc-del')) return;
+      switchTo(el.dataset.id);
+    });
+  });
+
+  lyricsList.querySelectorAll('.lc-del').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      deleteLyric(btn.dataset.id);
+    });
+  });
+}
+
+function switchTo(id) {
+  flushSave();
+  currentId = id;
+  loadCurrent();
+  listPanel.classList.remove('open');
+}
+
+function deleteLyric(id) {
+  if (!confirm('この歌詞を削除しますか？この操作は元に戻せません。')) return;
+  lyrics = lyrics.filter(l => l.id !== id);
+  if (!lyrics.length) {
+    const b = makeLyric('');
+    lyrics.push(b);
+    currentId = b.id;
+  } else if (currentId === id) {
+    currentId = lyrics[0].id;
+  }
+  persist();
+  loadCurrent();
+  renderList();
+}
+
+// ── Toast ──
+let toastTimer;
+function showToast(msg) {
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+}
+
+// ── Helpers ──
+function esc(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function fmtDate(ts) {
+  const d = new Date(ts), n = new Date();
+  const pad = v => String(v).padStart(2,'0');
+  if (d.toDateString() === n.toDateString())
+    return `今日 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  if (d.getFullYear() === n.getFullYear())
+    return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+}
+
+// ── Start ──
+init();
+</script>
+</body>
+</html>
